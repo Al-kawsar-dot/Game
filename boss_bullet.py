@@ -33,6 +33,6 @@ class BossBullet(pygame.sprite.Sprite):
         self.rect.y += self.speed
 
         # ❌ remove offscreen
-        if self.rect.top > 600:
+        if self.rect.top > 700:
 
             self.kill()

@@ -47,7 +47,8 @@ class BossFire(pygame.sprite.Sprite):
 
         # ❌ remove offscreen
         if (
-            self.rect.top > 650
+            self.rect.top > 700
+            or self.rect.bottom < -100
             or self.rect.left < -100
             or self.rect.right > 900
         ):

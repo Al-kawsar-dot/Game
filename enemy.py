@@ -38,16 +38,11 @@ class Enemy(pygame.sprite.Sprite):
 
         self.health = self.max_health
 
-    # =====================================
     # 🎮 UPDATE
-    # =====================================
     def update(self, ship, score):
 
         # 🚀 speed increase with score
-        self.speed = min(
-            1 + score * 0.08,
-            4
-        )
+
 
         # 🎯 follow player
         if self.rect.x < ship.rect.x:

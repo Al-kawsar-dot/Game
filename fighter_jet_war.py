@@ -1,6 +1,7 @@
 import pygame
 import random
 import os
+import time
 
 from ship import Ship
 from enemy import Enemy
@@ -30,9 +31,7 @@ font = pygame.font.SysFont(
     36
 )
 
-# =========================================
 # 🔊 SOUNDS
-# =========================================
 
 shoot_sound = pygame.mixer.Sound(
     'shoot.mp3'
@@ -49,82 +48,104 @@ damage_sound = pygame.mixer.Sound(
 game_on_sound = pygame.mixer.Sound(
     'game_is_on.mp3'
 )
-
-# =========================================
-# 🌤 BACKGROUND
-# =========================================
-
-sky = pygame.image.load(
-    os.path.join('space.png')
-).convert()
-
-sky = pygame.transform.scale(
-    sky,
-    (WIDTH, HEIGHT)
+boss_warning_sound = pygame.mixer.Sound(
+    'boss_warning.mp3'
 )
 
-# =========================================
+# 🌤 BACKGROUND
+
+# =====================================
+# 🌌 LEVEL BACKGROUNDS
+# =====================================
+
+backgrounds = {
+
+    1: pygame.transform.scale(
+        pygame.image.load(
+            os.path.join("sky.png")
+        ).convert(),
+        (WIDTH, HEIGHT)
+    ),
+
+    2: pygame.transform.scale(
+        pygame.image.load(
+            os.path.join("space.png")
+        ).convert(),
+        (WIDTH, HEIGHT)
+    ),
+
+    3: pygame.transform.scale(
+        pygame.image.load(
+            os.path.join("moon.png")
+        ).convert(),
+        (WIDTH, HEIGHT)
+    ),
+
+    4: pygame.transform.scale(
+        pygame.image.load(
+            os.path.join("space2.png")
+        ).convert(),
+        (WIDTH, HEIGHT)
+    ),
+
+    5: pygame.transform.scale(
+        pygame.image.load(
+            os.path.join("moon2.png")
+        ).convert(),
+        (WIDTH, HEIGHT)
+    )
+}
+
 # 🎮 GAME OBJECTS
-# =========================================
-
 stats = GameStats()
-
 ship = Ship(screen, stats)
-
 bullets = pygame.sprite.Group()
-
 missiles = pygame.sprite.Group()
-
 enemies = pygame.sprite.Group()
-
 enemy_bullets = pygame.sprite.Group()
-
 explosions = pygame.sprite.Group()
-
 health_packs = pygame.sprite.Group()
-
 bosses = pygame.sprite.Group()
 
-# =========================================
 # 🎮 START + MISSION SYSTEM
-# =========================================
-
 game_started = False
-
 show_start_text = False
-
+# ⏳ intro delay
+enemy_start_delay = 4000
 start_time = 0
-
 mission_complete = False
-
+# 🚨 boss warning system
+boss_warning = False
+boss_warning_time = 0
 mission_timer = 0
 
 MAX_LEVEL = 5
 
+MAX_LIVES=2
+lives=MAX_LIVES
+# ⏸️ respawn pause
+respawn_pause = False
+respawn_time = 0
+RESPAWN_DELAY = 3000
 
-# =========================================
+# 🚀 MISSILE RELOAD SYSTEM
+missile_count = 3
+missile_reload = False
+missile_reload_time = 0
+MISSILE_RELOAD_DELAY = 5000
+
 # 👾 SPAWN ENEMY
-# =========================================
-
 def spawn_enemy():
-
     enemies.add(
         Enemy(screen)
     )
 
-
 # 👾 initial enemies
 for _ in range(5):
-
     spawn_enemy()
 
-
-# =========================================
 # 📝 DRAW TEXT
-# =========================================
-
 def draw_text(text, x, y):
-
     img = font.render(
         text,
         True,
@@ -133,43 +154,27 @@ def draw_text(text, x, y):
 
     screen.blit(img, (x, y))
 
-
-# =========================================
 # 🔄 MAIN LOOP
-# =========================================
-
 running = True
-
 while running:
-
     # 🌤 background
-    screen.blit(sky, (0, 0))
-
-    # =========================================
+    # 🌌 current level background
+    current_bg = backgrounds.get(stats.level, backgrounds[5])
+    screen.blit(current_bg, (0, 0))
     # 🎮 EVENTS
-    # =========================================
     for event in pygame.event.get():
-
         if event.type == pygame.QUIT:
-
             running = False
-
         # ▶ START GAME
         if event.type == pygame.KEYDOWN:
-
             if (
                 event.key == pygame.K_s
                 and not game_started
             ):
-
                 game_started = True
-
                 game_on_sound.play()
-
                 start_time = pygame.time.get_ticks()
-
                 show_start_text = True
-
         # 🎯 GAMEPLAY CONTROLS
         if (
             event.type == pygame.KEYDOWN
@@ -177,28 +182,27 @@ while running:
             and game_started
             and not mission_complete
         ):
-
             # 🔫 bullet
             if event.key == pygame.K_SPACE:
-
                 bullets.add(
                     Bullet(screen, ship)
                 )
-
                 shoot_sound.play()
 
             # 🚀 missile
             if event.key == pygame.K_m:
+               # 🚀 missile available
+               if (missile_count > 0 and not missile_reload ):
+                  missiles.add(Missile(screen, ship))
+                  missile_count -= 1
 
-                missiles.add(
-                    Missile(screen, ship)
-                )
+                  # ⏳ start reload
+                  if missile_count <= 0:
+                     missile_reload = True
+                     missile_reload_time = pygame.time.get_ticks()
 
-    # =========================================
     # 🎮 START SCREEN
-    # =========================================
     if not game_started:
-
         draw_text(
             'PRESS S TO START THE MATCH',
             160,
@@ -206,23 +210,16 @@ while running:
         )
 
         pygame.display.flip()
-
         clock.tick(60)
-
         continue
-
-    # =========================================
+    
     # 🚀 MISSION COMPLETE
-    # =========================================
     if mission_complete:
-
-        screen.blit(sky, (0, 0))
-
+        current_bg = backgrounds.get( stats.level, backgrounds[5])
+        screen.blit(current_bg, (0, 0))
         # ✈ fly upward
         ship.rect.y -= 5
-
         ship.draw()
-
         draw_text(
             f'MISSION {stats.level} COMPLETE',
             180,
@@ -237,93 +234,98 @@ while running:
 
         # 🚀 next mission
         if ship.rect.bottom < 0:
-
             mission_complete = False
-
             stats.level += 1
-
             stats.enemies_destroyed = 0
-
             stats.boss_spawned = False
 
             # 🏆 all missions complete
             if stats.level > MAX_LEVEL:
-
                 stats.game_active = False
-
             else:
-
                 # ✈ reset ship
                 ship.rect.center = (400, 500)
-
                 # 👾 spawn next level enemies
                 for _ in range(
                     5 + stats.level
                 ):
-
                     spawn_enemy()
 
         pygame.display.flip()
-
         clock.tick(60)
-
         continue
-
     # =========================================
+    # ⏸️ RESPAWN TIMER
+    # =========================================
+    if respawn_pause:
+        draw_text('RESPAWNING...',280,260)
+
+        if (pygame.time.get_ticks() - respawn_time > RESPAWN_DELAY ):
+           respawn_pause = False
+           # 🛡 temporary shield
+           ship.invincible = True
+           ship.invincible_time = time.time()
     # 🎯 GAME LOGIC
-    # =========================================
-    if stats.game_active and game_started:
-
+    if (stats.game_active and game_started and not respawn_pause):
         keys = pygame.key.get_pressed()
-
         ship.update(keys)
-
         bullets.update()
-
         missiles.update()
-
         enemy_bullets.update()
-
         explosions.update()
-
         health_packs.update()
+
+        # 🚀 MISSILE RELOAD TIMER
+        if missile_reload:
+           current_time = pygame.time.get_ticks()
+           if (current_time - missile_reload_time >= MISSILE_RELOAD_DELAY ):
+              missile_count = 3
+              missile_reload = False
 
         # 👑 bosses
         for boss in bosses:
-
             boss.update(ship)
+        # 🚨 BOSS WARNING TIMER
+        if boss_warning:
+           # 📢 warning text
+           draw_text('WARNING : BOSS IS COMING',180,250 )
 
-        # =========================================
+           # ⏳ after warning
+           if (pygame.time.get_ticks() - boss_warning_time> 4000):
+              boss = BossEnemy( screen,stats.level)
+
+              # 👑 start from outside screen
+              boss.rect.center = (400, -120)
+              bosses.add(boss)
+              stats.boss_spawned = True
+              boss_warning = False
+
         # 👾 ENEMY UPDATE
-        # =========================================
+        # ⏳ wait before enemies move
+        allow_enemy_move = (pygame.time.get_ticks() - start_time > enemy_start_delay)
         for enemy in enemies:
+            if allow_enemy_move:
+               enemy.update(
+                  ship,
+                  stats.score
+                )
 
-            enemy.update(
-                ship,
-                stats.score
-            )
-
-            # 🔫 enemy shooting
-            if random.randint(1, 100) < 2:
-
-                enemy_bullets.add(
-                    EnemyBullet(
+                # 🔫 enemy shooting
+               if random.randint(1, 100) < 2:
+                   enemy_bullets.add(
+                     EnemyBullet(
                         screen,
                         enemy
                     )
                 )
 
-        # =========================================
         # 💥 BULLET HIT ENEMY
-        # =========================================
         for bullet in bullets.copy():
-
             hit = pygame.sprite.spritecollide(
                 bullet,
                 enemies,
                 False
             )
-
             if hit:
                bullet.kill()
                enemy = hit[0]
@@ -355,9 +357,7 @@ while running:
                   if not stats.boss_spawned:
                      spawn_enemy()
 
-        # =========================================
         # 🚀 MISSILE HIT ENEMY
-        # =========================================
         missile_hits = pygame.sprite.groupcollide(
             missiles,
             enemies,
@@ -366,19 +366,14 @@ while running:
         )
 
         for missile, hit_enemies in missile_hits.items():
-
             stats.score += (
                 3 * len(hit_enemies)
             )
-
             stats.enemies_destroyed += len(
                 hit_enemies
             )
-
             explosion_sound.play()
-
             for enemy in hit_enemies:
-
                 explosions.add(
                     Explosion(
                         enemy.rect.center
@@ -387,7 +382,6 @@ while running:
 
                 # ❤️ health drop
                 if random.randint(1, 100) <= 25:
-
                     health_packs.add(
                         HealthPack(
                             screen,
@@ -397,31 +391,17 @@ while running:
 
                 # 👾 respawn
                 if not stats.boss_spawned:
-
                     spawn_enemy()
 
-        # =========================================
         # 👑 BOSS SPAWN
-        # =========================================
-        if (
-            stats.enemies_destroyed >= 10
-            and not stats.boss_spawned
-        ):
+        if (stats.enemies_destroyed >= 10 and not stats.boss_spawned and not boss_warning ):
+            # 🚨 start warning
+            boss_warning = True
+            boss_warning_time = pygame.time.get_ticks()
+            boss_warning_sound.play()
 
-            bosses.add(
-                BossEnemy(
-                    screen,
-                    stats.level
-                )
-            )
-
-            stats.boss_spawned = True
-
-        # =========================================
         # 💥 BULLET HIT BOSS
-        # =========================================
         for bullet in bullets.copy():
-
             boss_hit = pygame.sprite.spritecollide(
                 bullet,
                 bosses,
@@ -429,189 +409,135 @@ while running:
             )
 
             if boss_hit:
-
                 bullet.kill()
-
                 boss = boss_hit[0]
-
                 boss.take_damage(1)
 
                 # 💀 boss dead
                 if boss.health <= 0:
-
                     boss.kill()
-
                     mission_complete = True
-
                     mission_timer = pygame.time.get_ticks()
-
                     stats.health = (
                         stats.max_health
                     )
 
-        # =========================================
         # 🚀 MISSILE HIT BOSS
-        # =========================================
         for missile in missiles.copy():
-
             boss_hit = pygame.sprite.spritecollide(
                 missile,
                 bosses,
                 False
             )
-
             if boss_hit:
-
                 missile.kill()
-
                 boss = boss_hit[0]
-
                 # 🚀 heavy damage
-                boss.take_damage(5)
-
+                boss.take_damage(3)
                 explosion_sound.play()
-
                 explosions.add(
                     Explosion(
                         missile.rect.center
                     )
                 )
-
                 # 💀 boss dead
                 if boss.health <= 0:
-
                     boss.kill()
-
                     mission_complete = True
-
                     mission_timer = pygame.time.get_ticks()
-
                     stats.health = (
                         stats.max_health
                     )
 
-        # =========================================
         # 💀 ENEMY BULLET HIT PLAYER
-        # =========================================
         hit = pygame.sprite.spritecollide(
             ship,
             enemy_bullets,
             True
         )
-
         if hit:
-
             damage_sound.play()
-
             ship.take_damage()
-
-        # =========================================
         # 🔫 BOSS BULLET HIT PLAYER
-        # =========================================
         for boss in bosses:
-
             boss_bullet_hit = pygame.sprite.spritecollide(
                 ship,
                 boss.bullet_group,
                 True
             )
-
             if boss_bullet_hit:
-
                 damage_sound.play()
-
                 ship.take_damage()
 
-        # =========================================
         # 🔥 BOSS FIRE HIT PLAYER
-        # =========================================
         for boss in bosses:
-
             boss_fire_hit = pygame.sprite.spritecollide(
                 ship,
                 boss.fire_group,
                 True
             )
-
             if boss_fire_hit:
-
                 damage_sound.play()
-
                 ship.take_damage()
 
-        # =========================================
         # 💥 ENEMY COLLIDE PLAYER
-        # =========================================
         hit_player = pygame.sprite.spritecollide(
             ship,
             enemies,
             True
         )
-
         if hit_player:
-
             damage_sound.play()
-
             ship.take_damage()
-
             spawn_enemy()
-
-        # =========================================
         # ❤️ HEALTH PICKUP
-        # =========================================
         picked = pygame.sprite.spritecollide(
             ship,
             health_packs,
             True
         )
-
         if picked:
-
             heal_amount = random.choice(
                 [1, 2]
             )
-
             ship.heal(
                 heal_amount
             )
 
-        # =========================================
         # 💀 GAME OVER
-        # =========================================
         if stats.health <= 0:
+           # ❤️ lose life
+           lives -= 1
+           # 💀 game over
+           if lives <= 0:
+              stats.game_active = False
+           else:
+               # ⏸️ start respawn pause
+               respawn_pause = True
+               respawn_time = pygame.time.get_ticks()
+               # ❤️ reset health
+               stats.health = stats.max_health
+               # ✈ move ship center
+               ship.rect.center = (400, 500)
 
-            stats.game_active = False
-
-    # =========================================
     # 🎨 DRAW OBJECTS
-    # =========================================
-
     ship.draw()
-
     bullets.draw(screen)
-
     missiles.draw(screen)
-
     enemies.draw(screen)
     # ❤️ enemy health bars
     for enemy in enemies:
         enemy.draw_health_bar()
 
     enemy_bullets.draw(screen)
-
     explosions.draw(screen)
-
     health_packs.draw(screen)
 
     # 👑 bosses
     for boss in bosses:
-
         boss.draw()
 
-    # =========================================
     # 📊 UI
-    # =========================================
-
     draw_text(
         f'Score: {stats.score}',
         10,
@@ -621,24 +547,43 @@ while running:
     draw_text(
         f'Health: {stats.health}',
         10,
-        40
+        50
+    )
+
+    draw_text(
+        f'Lives: {lives}',
+        10,
+        90
     )
 
     draw_text(
         f'Level: {stats.level}',
         10,
-        70
+        130
     )
 
     draw_text(
         f'Enemies: {stats.enemies_destroyed}/100',
         10,
-        100
+        170
     )
+    # 🚀 missile info
+    if missile_reload:
+       reload_left = max(0,(MISSILE_RELOAD_DELAY - (pygame.time.get_ticks()- missile_reload_time )) // 1000 )
+       draw_text( 
+           f'Missiles Reloading: {reload_left}s',
+           10,
+           210
+           )
 
-    # =========================================
+    else:
+        draw_text(
+            f'Missiles: {missile_count}/3',
+              10,
+              210
+              )
+
     # 🎮 GAME START MESSAGE
-    # =========================================
     if show_start_text:
 
         draw_text(
@@ -655,9 +600,7 @@ while running:
 
             show_start_text = False
 
-    # =========================================
     # 📡 RADAR
-    # =========================================
 
     radar_x = 620
     radar_y = 20
@@ -766,9 +709,7 @@ while running:
             6
         )
 
-    # =========================================
     # 🏆 GAME FINISHED
-    # =========================================
     if stats.level > MAX_LEVEL:
 
         overlay = pygame.Surface(
@@ -802,9 +743,7 @@ while running:
             360
         )
 
-    # =========================================
     # 💀 GAME OVER SCREEN
-    # =========================================
     if (
         not stats.game_active
         and stats.level <= MAX_LEVEL
@@ -852,38 +791,26 @@ while running:
         if keys[pygame.K_r]:
 
             stats.reset_stats()
-
+            # ❤️ reset lives
+            lives = MAX_LIVES
             bullets.empty()
-
             missiles.empty()
-
             enemies.empty()
-
             enemy_bullets.empty()
-
             explosions.empty()
-
             health_packs.empty()
-
             bosses.empty()
-
             ship = Ship(
                 screen,
                 stats
             )
-
             game_started = False
-
             mission_complete = False
-
             show_start_text = False
-
             for _ in range(5):
-
                 spawn_enemy()
 
     pygame.display.flip()
-
     clock.tick(60)
 
 pygame.quit()
