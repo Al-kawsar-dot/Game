@@ -15,7 +15,7 @@ class Ship(pygame.sprite.Sprite):
 
         # ✈️ PLAYER IMAGE
         self.image = pygame.image.load(
-            os.path.join("ir_jet.png")
+            os.path.join("ship2.png")
         ).convert_alpha()
 
         self.image = pygame.transform.scale(

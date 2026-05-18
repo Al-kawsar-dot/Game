@@ -3,7 +3,7 @@ import random
 
 from boss_fire import BossFire
 from boss_bullet import BossBullet
-
+from boss_plasma import BossPlasma
 
 class BossEnemy(pygame.sprite.Sprite):
 
@@ -12,7 +12,11 @@ class BossEnemy(pygame.sprite.Sprite):
         super().__init__()
 
         self.screen = screen
-
+        # ⚡ plasma group
+        self.plasma_group = pygame.sprite.Group()
+        # ⏱ plasma timer
+        self.last_plasma = pygame.time.get_ticks()
+        self.plasma_delay = 5000
         # 👑 BOSS IMAGE
         # 👑 LEVEL BASED BOSS IMAGE
         boss_images = {
@@ -240,24 +244,38 @@ class BossEnemy(pygame.sprite.Sprite):
 
             # 🔥 fire
             self.shoot(player)
-
+            # ⚡ plasma
+            self.plasma_attack()
+        
         # 🔄 update attacks
         self.bullet_group.update()
-
+        self.plasma_group.update()
         self.fire_group.update()
 
-    # =====================================
     # 💥 DAMAGE
-    # =====================================
     def take_damage(self, amount):
 
         self.health -= amount
 
-    # =====================================
-    # 🎨 DRAW
-    # =====================================
-    def draw(self):
+    # ⚡ PLASMA ATTACK
+    def plasma_attack(self):
+        current_time = pygame.time.get_ticks()
+        if (
+        current_time - self.last_plasma
+        > self.plasma_delay
+        ):
+            plasma = BossPlasma(
+            self.rect.centerx,
+            self.rect.bottom
+            )
 
+            # ⚡ limit plasma
+            if len(self.plasma_group) < 5:
+               self.plasma_group.add(plasma)
+               self.last_plasma = current_time
+
+    # 🎨 DRAW
+    def draw(self):
         # 👑 boss
         self.screen.blit(
             self.image,
@@ -273,6 +291,10 @@ class BossEnemy(pygame.sprite.Sprite):
         self.fire_group.draw(
             self.screen
         )
+        # ⚡ plasma
+        self.plasma_group.draw(
+            self.screen
+        )
 
         # ❤️ HEALTH BAR
         bar_width = 140
@@ -281,6 +303,7 @@ class BossEnemy(pygame.sprite.Sprite):
             (self.health / self.max_health)
             * bar_width
         )
+        
 
         # 🔴 background
         pygame.draw.rect(

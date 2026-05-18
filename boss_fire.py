@@ -9,7 +9,7 @@ class BossFire(pygame.sprite.Sprite):
 
         # 🔥 image
         self.image = pygame.image.load(
-            "fire.png"
+            "thumb.png"
         ).convert_alpha()
 
         self.image = pygame.transform.scale(
